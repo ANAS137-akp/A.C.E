@@ -83,21 +83,4 @@ async function copyOutput(){const text=out.textContent,t=I18N[curLang];if(!text)
 applyLang();genKey();
 </script>
 </body>
-</htm
-
-### دالة بايثون لتخفيف الح
-
-```python
-import re
-from pathlib import Path
-
-def shrink_html(html_code: str, out_file: str | None = None) -> str:
-    cleaned = re.sub(r">\s+<", "><", html_code.strip())
-    lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
-    compact = "\n".join(lines)
-    if out_file:
-        Path(out_file).write_text(compact, encoding="utf-8")
-    return compact
-```[cite: 1]
-
-هل النص الآن مضبوط داخل الإطار عندك في الجوال أو المتصفح؟
+</html>
