@@ -3,174 +3,654 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title id="pageTitle">ACE-V8-Triple-Layer</title>
+<title id="pageTitle">ACE-v9-5-Layer-Cipher</title>
 <style>
   *{box-sizing:border-box}
-  body{font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;margin:0;padding:16px;overflow-x:hidden}
-  .box{width:100%;max-width:860px;margin:auto;background:#1e293b;padding:20px;border-radius:12px;overflow:hidden}
+  body{font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#f8fafc;margin:0;padding:16px;overflow-x:hidden}
+  .warn{color:#f87171;text-align:center;font-size:1rem;margin:0 0 12px 0;font-weight:700}
+  .box{width:100%;max-width:880px;margin:auto;background:#1e293b;padding:20px;border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35)}
   .top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;flex-wrap:wrap}
-  h2{margin:0;font-size:1.15rem}
-  textarea,input{width:100%;max-width:100%;min-width:0;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:10px;font-family:monospace;overflow-wrap:anywhere}
-  textarea{min-height:110px;margin-bottom:12px}
-  #out{min-height:90px;background:#090d16;margin-bottom:8px;user-select:all}
+  h2{margin:0;font-size:1.2rem;color:#38bdf8}
+  .badge{font-size:.75rem;background:#0f172a;color:#94a3b8;padding:4px 8px;border-radius:6px;border:1px solid #334155}
+  textarea,input{width:100%;max-width:100%;min-width:0;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:10px;font-family:monospace;overflow-wrap:anywhere;outline:none}
+  textarea:focus,input:focus{border-color:#38bdf8}
+  textarea{min-height:110px;margin-bottom:12px;resize:vertical}
+  #out{min-height:100px;background:#090d16;margin-bottom:8px;user-select:all}
   .row{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
-  button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 14px;cursor:pointer;font-weight:600;max-width:100%}
-  button:hover{opacity:.92}
+  button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 14px;cursor:pointer;font-weight:600;max-width:100%;transition:opacity .15s}
+  button:hover{opacity:.9}
   button.sec{background:#334155}
   button.copy{background:#059669}
   button.dl{background:#7c3aed}
-  .status{font-size:.85rem;color:#34d399;min-height:20px;margin-top:4px;overflow-wrap:anywhere}
+  .status{font-size:.88rem;color:#34d399;min-height:22px;margin-top:4px;overflow-wrap:anywhere}
+  .status.err{color:#f87171}
 </style>
 </head>
 <body>
- <h1 style="color:red">قد يكون هذا التشفير بطيئاً/This encryption may be slow</h1>
+<p class="warn" id="warnText">تنبيه: قد يستغرق التشفير بضع ثوانٍ بسبب اشتقاق PBKDF2 بـ 600,000 جولة / This encryption may be slow due to 600,000 PBKDF2 iterations</p>
 <div class="box">
   <div class="top-bar">
-    <h2 id="titleText">ACE-V3-Triple-Layer</h2>
+    <div>
+      <h2 id="titleText">ACE-v9 (5-Layer Cipher)</h2>
+      <span class="badge" id="flowBadge">Custom (411) → ChaCha20 → AES-256-GCM → AES-128-GCM → HMAC-SHA256</span>
+    </div>
     <button class="sec" type="button" id="langBtn" onclick="toggleLang()">EN</button>
   </div>
+
   <div class="row">
-    <input id="apiKey" type="text" placeholder="مفتاح API" style="flex:1 1 220px;margin-bottom:0">
-    <input id="rounds" type="number" value="1000" min="1" style="width:140px;flex:0 0 140px;margin-bottom:0">
-    <button class="sec" type="button" id="keyBtn" onclick="genKey()">مفتاح</button>
+    <input id="apiKey" type="text" placeholder="مفتاح API السري" style="flex:1 1 220px;margin-bottom:0">
+    <input id="rounds" type="number" value="1000" min="1" title="Rounds" style="width:130px;flex:0 0 130px;margin-bottom:0">
+    <button class="sec" type="button" id="keyBtn" onclick="genKey()">توليد مفتاح</button>
   </div>
-  <textarea id="input" placeholder="أدخل النص أو النص المشفر..."></textarea>
+
+  <textarea id="input" placeholder="أدخل النص العادي للتشفير أو الحزمة المشفرة لفك التشفير..."></textarea>
+
   <div class="row">
-    <button type="button" id="encBtn" onclick="runEnc()">تشفير</button>
+    <button type="button" id="encBtn" onclick="runEnc()">تشفير (5 طبقات)</button>
     <button type="button" class="sec" id="decBtn" onclick="runDec()">فك التشفير</button>
     <button type="button" class="copy" id="copyBtn" onclick="copyOutput()">نسخ النتيجة</button>
     <button type="button" class="dl" id="dlTxtBtn" onclick="downloadTextResult()">تحميل .txt</button>
   </div>
+
   <textarea id="out" readonly placeholder="النتيجة..."></textarea>
   <div class="status" id="statusMsg"></div>
 </div>
+
 <script>
-const I18N={
-  ar:{dir:"rtl",lang:"ar",title:"ACE-V1 Triple-Layer",switchLabel:"EN",keyPh:"مفتاح API",keyBtn:"مفتاح",inputPh:"أدخل النص أو النص المشفر...",outPh:"النتيجة...",encBtn:"تشفير",decBtn:"فك التشفير",copyBtn:"نسخ النتيجة",dlTxtBtn:"تحميل .txt",copied:"تم النسخ بنجاح.",selected:"تم تحديد النتيجة بالكامل لنسخها فوراً.",empty:"لا توجد نتيجة.",downloaded:"تم تحميل الملف."},
-  en:{dir:"ltr",lang:"en",title:"ACE-V1 Triple-Layer",switchLabel:"عربي",keyPh:"API Key",keyBtn:"Key",inputPh:"Text or ciphertext...",outPh:"Result...",encBtn:"Encrypt",decBtn:"Decrypt",copyBtn:"Copy Result",dlTxtBtn:"Download .txt",copied:"Copied successfully.",selected:"Result fully selected for instant copy.",empty:"Nothing here yet.",downloaded:"File downloaded."}
+// =========================================================================
+// 1. إعدادات اللغة والواجهة (I18N)
+// =========================================================================
+const I18N = {
+  ar: {
+    dir: "rtl",
+    lang: "ar",
+    title: "ACE-V2 (5-Layer Cipher)",
+    warn: "تنبيه: قد يستغرق التشفير بضع ثوانٍ بسبب اشتقاق PBKDF2 بـ 600,000 جولة",
+    switchLabel: "EN",
+    keyPh: "مفتاح API السري",
+    keyBtn: "توليد مفتاح",
+    inputPh: "أدخل النص العادي للتشفير أو الحزمة المشفرة لفك التشفير...",
+    outPh: "النتيجة...",
+    encBtn: "تشفير (5 طبقات)",
+    decBtn: "فك التشفير",
+    copyBtn: "نسخ النتيجة",
+    dlTxtBtn: "تحميل .txt",
+    workingEnc: "جاري التشفير عبر الطبقات الخمس...",
+    workingDec: "جاري التحقق من HMAC وفك التشفير...",
+    doneEnc: "تم التشفير بنجاح عبر الطبقات الخمس.",
+    doneDec: "تم التحقق من التوقيع وفك التشفير بنجاح.",
+    copied: "تم النسخ بنجاح.",
+    selected: "تم تحديد النتيجة بالكامل لنسخها فوراً.",
+    empty: "لا توجد نتيجة.",
+    downloaded: "تم تحميل الملف."
+  },
+  en: {
+    dir: "ltr",
+    lang: "en",
+    title: "ACE-V2 (5-Layer Cipher)",
+    warn: "Notice: Encryption may take a few seconds due to 600,000 PBKDF2 iterations",
+    switchLabel: "عربي",
+    keyPh: "Secret API Key",
+    keyBtn: "Generate Key",
+    inputPh: "Enter plaintext to encrypt or ciphertext packet to decrypt...",
+    outPh: "Result...",
+    encBtn: "Encrypt (5 Layers)",
+    decBtn: "Decrypt",
+    copyBtn: "Copy Result",
+    dlTxtBtn: "Download .txt",
+    workingEnc: "Encrypting through all 5 layers...",
+    workingDec: "Verifying HMAC and decrypting...",
+    doneEnc: "Encrypted successfully through 5 layers.",
+    doneDec: "HMAC verified and decrypted successfully.",
+    copied: "Copied successfully.",
+    selected: "Result fully selected for instant copy.",
+    empty: "Nothing here yet.",
+    downloaded: "File downloaded."
+  }
 };
-let curLang="ar";
-function applyLang(){const t=I18N[curLang];document.documentElement.lang=t.lang;document.documentElement.dir=t.dir;pageTitle.textContent=t.title;titleText.textContent=t.title;langBtn.textContent=t.switchLabel;apiKey.placeholder=t.keyPh;keyBtn.textContent=t.keyBtn;input.placeholder=t.inputPh;out.placeholder=t.outPh;encBtn.textContent=t.encBtn;decBtn.textContent=t.decBtn;copyBtn.textContent=t.copyBtn;dlTxtBtn.textContent=t.dlTxtBtn}
-function toggleLang(){curLang=curLang==="ar"?"en":"ar";statusMsg.textContent="";applyLang()}
 
-const PBKDF2_ITERS=600000,BLOCK_SIZE=32,ACE_ROUNDS=16,TOTAL_IDEAS=411;
-const EULER_E="271828182845904523536028747135266249775724709369995957496696762772407663035354759457138217852516642742746639193200305992181741359662904357290033429526059563073813232862794349076323382988075319525101901";
-const INV_E="036787944117144232159552377016146086744581113103176783450783680169746149574489980335714727434591964374662732527684399520824697579279013197848701843238929640180904250085686277703030187250861047448305195";
-const HEX="0123456789abcdef",encUtf8=new TextEncoder(),decUtf8=new TextDecoder("utf-8",{fatal:true});
-const toHex=(u8)=>Array.from(u8,b=>HEX[b>>>4]+HEX[b&15]).join("");
-const fromHex=(h)=>{if(!h||h.length%2!==0||!/^[0-9a-fA-F]+$/.test(h))throw new Error("Invalid hex");const out=new Uint8Array(h.length/2);for(let i=0;i<out.length;i++)out[i]=parseInt(h.slice(i*2,i*2+2),16);return out};
-const rotl8=(v,n)=>(((v<<(n&7))|(v>>>(8-(n&7))))&0xff);
-const rotr8=(v,n)=>(((v>>>(n&7))|(v<<(8-(n&7))))&0xff);
-const rev8=(v)=>{let x=v&0xff,o=0;for(let i=0;i<8;i++){o=(o<<1)|(x&1);x>>>=1}return o&0xff};
-const nib8=(v)=>(((v&0x0f)<<4)|((v&0xf0)>>>4))&0xff;
-const grayEnc8=(v)=>(v^(v>>>1))&0xff;
-const grayDec8=(g)=>{let v=g&0xff;v^=v>>>4;v^=v>>>2;v^=v>>>1;return v&0xff};
-const rotl32=(v,n)=>((v<<n)|(v>>>(32-n)))>>>0;
-const rotr32=(v,n)=>((v>>>n)|(v<<(32-n)))>>>0;
+let curLang = "ar";
+const pageTitle = document.getElementById("pageTitle");
+const titleText = document.getElementById("titleText");
+const warnText = document.getElementById("warnText");
+const langBtn = document.getElementById("langBtn");
+const apiKeyEl = document.getElementById("apiKey");
+const roundsEl = document.getElementById("rounds");
+const keyBtn = document.getElementById("keyBtn");
+const inputEl = document.getElementById("input");
+const outEl = document.getElementById("out");
+const encBtn = document.getElementById("encBtn");
+const decBtn = document.getElementById("decBtn");
+const copyBtn = document.getElementById("copyBtn");
+const dlTxtBtn = document.getElementById("dlTxtBtn");
+const statusMsg = document.getElementById("statusMsg");
 
-async function deriveKeys(apiKey,salt256){
-  const base=await crypto.subtle.importKey("raw",encUtf8.encode(apiKey),"PBKDF2",false,["deriveBits"]);
-  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:salt256,iterations:PBKDF2_ITERS,hash:"SHA-512"},base,1024);
-  const raw=new Uint8Array(bits);
-  const hKey=await crypto.subtle.importKey("raw",raw.slice(96,128),{name:"HMAC",hash:"SHA-512"},false,["sign"]);
-  const aceKey64=new Uint8Array(await crypto.subtle.sign("HMAC",hKey,salt256));
-  return{aceKey64,aes256Key:raw.slice(0,32),aes128Key:raw.slice(32,48)}
+function setStatus(msg, isErr = false) {
+  statusMsg.textContent = msg;
+  statusMsg.className = isErr ? "status err" : "status";
 }
 
-function buildSBox(aceKey64,n){
-  const sE=new Uint8Array(256),sI=new Uint8Array(256);for(let i=0;i<256;i++){sE[i]=i;sI[i]=i}
-  let s1=(0x6a09e667^(n*0x517cc1b7))>>>0,s2=(0xbb67ae85^(n*0x27220a95))>>>0;
-  for(let i=0;i<64;i++){s1=Math.imul((s1^aceKey64[i]^(EULER_E.charCodeAt(i%EULER_E.length)-48))>>>0,0x01000193)>>>0;s2=Math.imul((s2^aceKey64[i]^(INV_E.charCodeAt(i%INV_E.length)-48))>>>0,0x27d4eb2d)>>>0}
-  for(let i=255;i>0;i--){const km=aceKey64[i&63];s1=(Math.imul((s1^km^(EULER_E.charCodeAt((i*2)%EULER_E.length)-48))>>>0,0x2545f491)+i+(n&0xff))>>>0;const j1=s1%(i+1);[sE[i],sE[j1]]=[sE[j1],sE[i]];s2=(Math.imul((s2^km^(INV_E.charCodeAt((i*2)%INV_E.length)-48))>>>0,0x1b873593)+i+(n&0xff))>>>0;const j2=s2%(i+1);[sI[i],sI[j2]]=[sI[j2],sI[i]]}
-  const sbox=new Uint8Array(256),invSbox=new Uint8Array(256);for(let i=0;i<256;i++){sbox[i]=sI[sE[i]];invSbox[sbox[i]]=i}return{sbox,invSbox}
-}
-function murmurFwd(x){x^=x>>>16;x=Math.imul(x,0x85ebca6b)>>>0;x^=x>>>13;x=Math.imul(x,0xc2b2ae35)>>>0;return(x^(x>>>16))>>>0}
-function murmurInv(x){x^=x>>>16;x=Math.imul(x,0x7ed1b41d)>>>0;x=(x^(x>>>13)^(x>>>26))>>>0;x=Math.imul(x,0xa5cb9243)>>>0;return(x^(x>>>16))>>>0}
-function arxFwd(w,a,b,c,d){w[a]=(w[a]+w[b])>>>0;w[d]=rotl32(w[d]^w[a],16);w[c]=(w[c]+w[d])>>>0;w[b]=rotl32(w[b]^w[c],12);w[a]=(w[a]+w[b])>>>0;w[d]=rotl32(w[d]^w[a],8);w[c]=(w[c]+w[d])>>>0;w[b]=rotl32(w[b]^w[c],7)}
-function arxInv(w,a,b,c,d){w[b]=rotr32(w[b],7)^w[c];w[c]=(w[c]-w[d])>>>0;w[d]=rotr32(w[d],8)^w[a];w[a]=(w[a]-w[b])>>>0;w[b]=rotr32(w[b],12)^w[c];w[c]=(w[c]-w[d])>>>0;w[d]=rotr32(w[d],16)^w[a];w[a]=(w[a]-w[b])>>>0}
-function feistel4(buf,key64,iv16,rev){const out=new Uint8Array(buf),quads=Math.floor(out.length/4);for(let q=0;q<quads;q++){const o=q*4;let b0=out[o],b1=out[o+1],b2=out[o+2],b3=out[o+3];if(!rev){for(let s=0;s<4;s++){const k=key64[(q+s)&63],iv=iv16[(q+s)&15],ed=EULER_E.charCodeAt((q*4+s)%EULER_E.length)-48;const nb0=(b1^(((b0^k^ed)+iv)&0xff))&0xff,nb2=(b3^(((b2^iv)+k+ed)&0xff))&0xff;b1=b2;b3=b0;b0=nb0;b2=nb2}}else{for(let s=3;s>=0;s--){const k=key64[(q+s)&63],iv=iv16[(q+s)&15],ed=EULER_E.charCodeAt((q*4+s)%EULER_E.length)-48;const ob0=b3,ob2=b1;const ob1=(b0^(((ob0^k^ed)+iv)&0xff))&0xff,ob3=(b2^(((ob2^iv)+k+ed)&0xff))&0xff;b0=ob0;b1=ob1;b2=ob2;b3=ob3}}out[o]=b0;out[o+1]=b1;out[o+2]=b2;out[o+3]=b3}return out}
-function spnBlocks(buf,key64,sboxObj,rev){const out=new Uint8Array(buf),blocks=Math.floor(out.length/BLOCK_SIZE),w=new Uint32Array(8),kw=new Uint32Array(16);for(let i=0;i<16;i++)kw[i]=(key64[i*4]|(key64[i*4+1]<<8)|(key64[i*4+2]<<16)|(key64[i*4+3]<<24))>>>0;for(let b=0;b<blocks;b++){const off=b*BLOCK_SIZE;if(!rev){for(let r=0;r<ACE_ROUNDS;r++){for(let j=0;j<BLOCK_SIZE;j++)out[off+j]=sboxObj.sbox[(out[off+j]^key64[(r*7+j+b)&63])&0xff];for(let i=0;i<8;i++){const p=off+i*4;w[i]=murmurFwd(((out[p]|(out[p+1]<<8)|(out[p+2]<<16)|(out[p+3]<<24))^kw[(i+r)&15])>>>0)}arxFwd(w,0,1,2,3);arxFwd(w,4,5,6,7);arxFwd(w,0,5,2,7);arxFwd(w,4,1,6,3);for(let i=0;i<8;i++){const p=off+i*4,v=w[i];out[p]=v&0xff;out[p+1]=(v>>>8)&0xff;out[p+2]=(v>>>16)&0xff;out[p+3]=(v>>>24)&0xff}}}else{for(let r=ACE_ROUNDS-1;r>=0;r--){for(let i=0;i<8;i++){const p=off+i*4;w[i]=(out[p]|(out[p+1]<<8)|(out[p+2]<<16)|(out[p+3]<<24))>>>0}arxInv(w,4,1,6,3);arxInv(w,0,5,2,7);arxInv(w,4,5,6,7);arxInv(w,0,1,2,3);for(let i=0;i<8;i++){const p=off+i*4,v=(murmurInv(w[i])^kw[(i+r)&15])>>>0;out[p]=v&0xff;out[p+1]=(v>>>8)&0xff;out[p+2]=(v>>>16)&0xff;out[p+3]=(v>>>24)&0xff}for(let j=0;j<BLOCK_SIZE;j++)out[off+j]=(sboxObj.invSbox[out[off+j]]^key64[(r*7+j+b)&63])&0xff}}}return out}
-function ideas411(buf,key64,iv16,rounds,rev){const out=new Uint8Array(buf),n=out.length;for(let step=0;step<TOTAL_IDEAS;step++){const id=rev?(TOTAL_IDEAS-step):(step+1),k=id-1,ed=EULER_E.charCodeAt((id*3)%EULER_E.length)-48,ied=INV_E.charCodeAt((id*5)%INV_E.length)-48;const shift=((id*7+ed+3)%7)+1,xorMask=((id*37+ed*19+ied*11)&0xff)||0x5a,addKey=(id*53+ied*23+ed*7)&0xff,stride=((id+ed)%4)+2;const ivb=iv16[(k+rounds)&15],kmb=key64[(k+rounds)&63],dynAdd=(addKey+kmb+ivb+(n&0xff))&0xff,dynXor=(xorMask^ivb^(rounds&0xff)^((n>>>8)&0xff))&0xff;for(let i=0;i<n;i+=stride){if(!rev){let v=((out[i]+dynAdd+(i&15))&0xff)^dynXor;if(id%5===0&&(i+k)%5===0)v=grayEnc8(v);if((id+ied)%3===0&&(i+rounds)%3===0)v=nib8(v);if((id+ed)%2===0&&(i+k+rounds)%7===0)v=rev8(v);out[i]=rotl8(v,shift+(i&3))}else{let v=rotr8(out[i],shift+(i&3));if((id+ed)%2===0&&(i+k+rounds)%7===0)v=rev8(v);if((id+ied)%3===0&&(i+rounds)%3===0)v=nib8(v);if(id%5===0&&(i+k)%5===0)v=grayDec8(v);out[i]=((v^dynXor)-dynAdd-(i&15))&0xff}}}return out}
-function aceTransform(data,key64,iv16,rounds,rev){const sboxObj=buildSBox(key64,data.length);if(!rev){let x=feistel4(data,key64,iv16,false);x=spnBlocks(x,key64,sboxObj,false);return ideas411(x,key64,iv16,rounds,false)}let x=ideas411(data,key64,iv16,rounds,true);x=spnBlocks(x,key64,sboxObj,true);return feistel4(x,key64,iv16,true)}
-
-async function aesGcmEnc(rawKey,iv,data,aad){
-  const k=await crypto.subtle.importKey("raw",rawKey,"AES-GCM",false,["encrypt"]);
-  return new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:aad},k,data));
-}
-async function aesGcmDec(rawKey,iv,data,aad){
-  const k=await crypto.subtle.importKey("raw",rawKey,"AES-GCM",false,["decrypt"]);
-  return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:aad},k,data));
+function applyLang() {
+  const t = I18N[curLang];
+  document.documentElement.lang = t.lang;
+  document.documentElement.dir = t.dir;
+  pageTitle.textContent = t.title;
+  titleText.textContent = t.title;
+  warnText.textContent = t.warn;
+  langBtn.textContent = t.switchLabel;
+  apiKeyEl.placeholder = t.keyPh;
+  keyBtn.textContent = t.keyBtn;
+  inputEl.placeholder = t.inputPh;
+  outEl.placeholder = t.outPh;
+  encBtn.textContent = t.encBtn;
+  decBtn.textContent = t.decBtn;
+  copyBtn.textContent = t.copyBtn;
+  dlTxtBtn.textContent = t.dlTxtBtn;
 }
 
-// الترتيب: 1) الطبقة الخاصة (aceTransform) -> 2) AES-GCM-256 -> 3) AES-GCM-128
-async function tripleLayerEncrypt(plaintext,apiKey,rounds=1000){
-  if(!apiKey)throw new Error("API key required");
-  const r=Math.max(1,parseInt(rounds,10)||1000);
-  const salt=crypto.getRandomValues(new Uint8Array(32));
-  const aceIv=crypto.getRandomValues(new Uint8Array(16));
-  const gcm256Iv=crypto.getRandomValues(new Uint8Array(12));
-  const gcm128Iv=crypto.getRandomValues(new Uint8Array(12));
-
-  const keys=await deriveKeys(apiKey,salt);
-  const aad=encUtf8.encode(`ACEV1L3:${r}:${toHex(salt.slice(0,8))}`);
-
-  const l1Custom=aceTransform(encUtf8.encode(plaintext),keys.aceKey64,aceIv,r,false);
-  const l2Aes256=await aesGcmEnc(keys.aes256Key,gcm256Iv,l1Custom,aad);
-  const l3Aes128=await aesGcmEnc(keys.aes128Key,gcm128Iv,l2Aes256,aad);
-
-  return `ACEV1L3.${toHex(salt)}.${toHex(aceIv)}.${toHex(gcm256Iv)}.${toHex(gcm128Iv)}:${toHex(l3Aes128)}~~${r.toString(36)}`;
+function toggleLang() {
+  curLang = curLang === "ar" ? "en" : "ar";
+  setStatus("");
+  applyLang();
 }
 
-async function tripleLayerDecrypt(packet,apiKey){
-  if(!apiKey)throw new Error("API key required");
-  const sep=packet.lastIndexOf("~~");
-  if(sep===-1)throw new Error("Malformed packet");
-  const r=parseInt(packet.slice(sep+2),36),colon=packet.indexOf(":");
-  if(colon===-1||!r||r<1)throw new Error("Malformed header");
-  const segs=packet.slice(0,colon).split(".");
-  if(segs.length!==5||segs[0]!=="ACEV1L3")throw new Error("Invalid version");
+// =========================================================================
+// 2. الثوابت والدوال المساعدة (Constants & Bitwise Utilities)
+// =========================================================================
+const PBKDF2_ITERS = 600000;
+const BLOCK_SIZE = 32;
+const ACE_ROUNDS = 16;
+const TOTAL_IDEAS = 411;
 
-  const salt=fromHex(segs[1]),aceIv=fromHex(segs[2]),gcm256Iv=fromHex(segs[3]),gcm128Iv=fromHex(segs[4]);
-  const ct=fromHex(packet.slice(colon+1,sep));
-  if(salt.length!==32||aceIv.length!==16||gcm256Iv.length!==12||gcm128Iv.length!==12)throw new Error("Invalid IV lengths");
+const EULER_E = "271828182845904523536028747135266249775724709369995957496696762772407663035354759457138217852516642742746639193200305992181741359662904357290033429526059563073813232862794349076323382988075319525101901";
+const INV_E   = "036787944117144232159552377016146086744581113103176783450783680169746149574489980335714727434591964374662732527684399520824697579279013197848701843238929640180904250085686277703030187250861047448305195";
 
-  const keys=await deriveKeys(apiKey,salt);
-  const aad=encUtf8.encode(`ACEV1L3:${r}:${toHex(salt.slice(0,8))}`);
+const HEX = "0123456789abcdef";
+const encUtf8 = new TextEncoder();
+const decUtf8 = new TextDecoder("utf-8", { fatal: true });
 
-  const d3Aes128=await aesGcmDec(keys.aes128Key,gcm128Iv,ct,aad);
-  const d2Aes256=await aesGcmDec(keys.aes256Key,gcm256Iv,d3Aes128,aad);
-  const ptBytes=aceTransform(d2Aes256,keys.aceKey64,aceIv,r,true);
+const toHex = (u8) => Array.from(u8, b => HEX[b >>> 4] + HEX[b & 15]).join("");
+const fromHex = (h) => {
+  if (!h || h.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(h)) {
+    throw new Error("Invalid hex format");
+  }
+  const out = new Uint8Array(h.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+};
+
+// مقارنة ثابتة الزمن لمنع هجمات التوقيت عند التحقق من HMAC
+function timingSafeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+const rotl8  = (v, n) => (((v << (n & 7)) | (v >>> (8 - (n & 7)))) & 0xff);
+const rotr8  = (v, n) => (((v >>> (n & 7)) | (v << (8 - (n & 7)))) & 0xff);
+const rev8   = (v) => { let x = v & 0xff, o = 0; for (let i = 0; i < 8; i++) { o = (o << 1) | (x & 1); x >>>= 1; } return o & 0xff; };
+const nib8   = (v) => (((v & 0x0f) << 4) | ((v & 0xf0) >>> 4)) & 0xff;
+const grayEnc8 = (v) => (v ^ (v >>> 1)) & 0xff;
+const grayDec8 = (g) => { let v = g & 0xff; v ^= v >>> 4; v ^= v >>> 2; v ^= v >>> 1; return v & 0xff; };
+const rotl32 = (v, n) => ((v << n) | (v >>> (32 - n))) >>> 0;
+const rotr32 = (v, n) => ((v >>> n) | (v << (32 - n))) >>> 0;
+
+function readLE32(u8, off) {
+  return (u8[off] | (u8[off + 1] << 8) | (u8[off + 2] << 16) | (u8[off + 3] << 24)) >>> 0;
+}
+function writeLE32(u8, off, val) {
+  u8[off]     = val & 0xff;
+  u8[off + 1] = (val >>> 8) & 0xff;
+  u8[off + 2] = (val >>> 16) & 0xff;
+  u8[off + 3] = (val >>> 24) & 0xff;
+}
+
+// =========================================================================
+// 3. اشتقاق المفاتيح المستقلة لجميع الطبقات الخمس (PBKDF2 + HKDF-like HMAC)
+// =========================================================================
+async function deriveKeys(apiKey, salt256) {
+  const base = await crypto.subtle.importKey("raw", encUtf8.encode(apiKey), "PBKDF2", false, ["deriveBits"]);
+  // نشتق 1536 بت (192 بايت) لتوفير مفاتيح مستقلة لكل طبقة
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: salt256, iterations: PBKDF2_ITERS, hash: "SHA-512" },
+    base,
+    1536
+  );
+  const raw = new Uint8Array(bits);
+
+  // اشتقاق مفتاح الطبقة المخصصة (64 بايت) عبر HMAC-SHA512
+  const hKey = await crypto.subtle.importKey("raw", raw.slice(112, 144), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
+  const aceKey64 = new Uint8Array(await crypto.subtle.sign("HMAC", hKey, salt256));
+
+  return {
+    aceKey64,                     // 64 بايت للطبقة المخصصة
+    aes256Key:  raw.slice(0, 32), // 32 بايت لـ AES-256-GCM
+    aes128Key:  raw.slice(32, 48),// 16 بايت لـ AES-128-GCM
+    chachaKey:  raw.slice(48, 80),// 32 بايت لـ ChaCha20
+    hmacKey:    raw.slice(80, 112)// 32 بايت لـ HMAC-SHA256
+  };
+}
+
+// =========================================================================
+// 4. الطبقة الأولى: الطبقة المخصصة (aceTransform)
+//    تتكون من: S-Box ديناميكي + Feistel رباعية + SPN متسلسلة + حلقة 411 تحويلاً
+// =========================================================================
+function buildSBox(aceKey64, n) {
+  const sE = new Uint8Array(256), sI = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) { sE[i] = i; sI[i] = i; }
+
+  let s1 = (0x6a09e667 ^ (n * 0x517cc1b7)) >>> 0;
+  let s2 = (0xbb67ae85 ^ (n * 0x27220a95)) >>> 0;
+
+  for (let i = 0; i < 64; i++) {
+    s1 = Math.imul((s1 ^ aceKey64[i] ^ (EULER_E.charCodeAt(i % EULER_E.length) - 48)) >>> 0, 0x01000193) >>> 0;
+    s2 = Math.imul((s2 ^ aceKey64[i] ^ (INV_E.charCodeAt(i % INV_E.length) - 48)) >>> 0, 0x27d4eb2d) >>> 0;
+  }
+
+  for (let i = 255; i > 0; i--) {
+    const km = aceKey64[i & 63];
+    s1 = (Math.imul((s1 ^ km ^ (EULER_E.charCodeAt((i * 2) % EULER_E.length) - 48)) >>> 0, 0x2545f491) + i + (n & 0xff)) >>> 0;
+    const j1 = s1 % (i + 1);
+    const t1 = sE[i]; sE[i] = sE[j1]; sE[j1] = t1;
+
+    s2 = (Math.imul((s2 ^ km ^ (INV_E.charCodeAt((i * 2) % INV_E.length) - 48)) >>> 0, 0x1b873593) + i + (n & 0xff)) >>> 0;
+    const j2 = s2 % (i + 1);
+    const t2 = sI[i]; sI[i] = sI[j2]; sI[j2] = t2;
+  }
+
+  const sbox = new Uint8Array(256), invSbox = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    sbox[i] = sI[sE[i]];
+    invSbox[sbox[i]] = i;
+  }
+  return { sbox, invSbox };
+}
+
+function murmurFwd(x) {
+  x ^= x >>> 16; x = Math.imul(x, 0x85ebca6b) >>> 0;
+  x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35) >>> 0;
+  return (x ^ (x >>> 16)) >>> 0;
+}
+function murmurInv(x) {
+  x ^= x >>> 16; x = Math.imul(x, 0x7ed1b41d) >>> 0;
+  x = (x ^ (x >>> 13) ^ (x >>> 26)) >>> 0;
+  x = Math.imul(x, 0xa5cb9243) >>> 0;
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
+function arxFwd(w, a, b, c, d) {
+  w[a] = (w[a] + w[b]) >>> 0; w[d] = rotl32(w[d] ^ w[a], 16);
+  w[c] = (w[c] + w[d]) >>> 0; w[b] = rotl32(w[b] ^ w[c], 12);
+  w[a] = (w[a] + w[b]) >>> 0; w[d] = rotl32(w[d] ^ w[a], 8);
+  w[c] = (w[c] + w[d]) >>> 0; w[b] = rotl32(w[b] ^ w[c], 7);
+}
+function arxInv(w, a, b, c, d) {
+  w[b] = rotr32(w[b], 7) ^ w[c];  w[c] = (w[c] - w[d]) >>> 0;
+  w[d] = rotr32(w[d], 8) ^ w[a];  w[a] = (w[a] - w[b]) >>> 0;
+  w[b] = rotr32(w[b], 12) ^ w[c]; w[c] = (w[c] - w[d]) >>> 0;
+  w[d] = rotr32(w[d], 16) ^ w[a]; w[a] = (w[a] - w[b]) >>> 0;
+}
+
+function feistel4(buf, key64, iv16, rev) {
+  const out = new Uint8Array(buf);
+  const quads = Math.floor(out.length / 4);
+  for (let q = 0; q < quads; q++) {
+    const o = q * 4;
+    let b0 = out[o], b1 = out[o + 1], b2 = out[o + 2], b3 = out[o + 3];
+    if (!rev) {
+      for (let s = 0; s < 4; s++) {
+        const k = key64[(q + s) & 63], iv = iv16[(q + s) & 15];
+        const ed = EULER_E.charCodeAt((q * 4 + s) % EULER_E.length) - 48;
+        const nb0 = (b1 ^ (((b0 ^ k ^ ed) + iv) & 0xff)) & 0xff;
+        const nb2 = (b3 ^ (((b2 ^ iv) + k + ed) & 0xff)) & 0xff;
+        b1 = b2; b3 = b0; b0 = nb0; b2 = nb2;
+      }
+    } else {
+      for (let s = 3; s >= 0; s--) {
+        const k = key64[(q + s) & 63], iv = iv16[(q + s) & 15];
+        const ed = EULER_E.charCodeAt((q * 4 + s) % EULER_E.length) - 48;
+        const ob0 = b3, ob2 = b1;
+        const ob1 = (b0 ^ (((ob0 ^ k ^ ed) + iv) & 0xff)) & 0xff;
+        const ob3 = (b2 ^ (((ob2 ^ iv) + k + ed) & 0xff)) & 0xff;
+        b0 = ob0; b1 = ob1; b2 = ob2; b3 = ob3;
+      }
+    }
+    out[o] = b0; out[o + 1] = b1; out[o + 2] = b2; out[o + 3] = b3;
+  }
+  return out;
+}
+
+function spnBlocks(buf, key64, sboxObj, rev) {
+  const out = new Uint8Array(buf);
+  const blocks = Math.floor(out.length / BLOCK_SIZE);
+  const w = new Uint32Array(8), kw = new Uint32Array(16);
+  for (let i = 0; i < 16; i++) kw[i] = readLE32(key64, i * 4);
+
+  for (let b = 0; b < blocks; b++) {
+    const off = b * BLOCK_SIZE;
+    if (!rev) {
+      for (let r = 0; r < ACE_ROUNDS; r++) {
+        for (let j = 0; j < BLOCK_SIZE; j++) {
+          out[off + j] = sboxObj.sbox[(out[off + j] ^ key64[(r * 7 + j + b) & 63]) & 0xff];
+        }
+        for (let i = 0; i < 8; i++) w[i] = murmurFwd((readLE32(out, off + i * 4) ^ kw[(i + r) & 15]) >>> 0);
+        arxFwd(w, 0, 1, 2, 3); arxFwd(w, 4, 5, 6, 7);
+        arxFwd(w, 0, 5, 2, 7); arxFwd(w, 4, 1, 6, 3);
+        for (let i = 0; i < 8; i++) writeLE32(out, off + i * 4, w[i]);
+      }
+    } else {
+      for (let r = ACE_ROUNDS - 1; r >= 0; r--) {
+        for (let i = 0; i < 8; i++) w[i] = readLE32(out, off + i * 4);
+        arxInv(w, 4, 1, 6, 3); arxInv(w, 0, 5, 2, 7);
+        arxInv(w, 4, 5, 6, 7); arxInv(w, 0, 1, 2, 3);
+        for (let i = 0; i < 8; i++) writeLE32(out, off + i * 4, (murmurInv(w[i]) ^ kw[(i + r) & 15]) >>> 0);
+        for (let j = 0; j < BLOCK_SIZE; j++) {
+          out[off + j] = (sboxObj.invSbox[out[off + j]] ^ key64[(r * 7 + j + b) & 63]) & 0xff;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function ideas411(buf, key64, iv16, rounds, rev) {
+  const out = new Uint8Array(buf);
+  const n = out.length;
+  for (let step = 0; step < TOTAL_IDEAS; step++) {
+    const id = rev ? (TOTAL_IDEAS - step) : (step + 1);
+    const k = id - 1;
+    const ed  = EULER_E.charCodeAt((id * 3) % EULER_E.length) - 48;
+    const ied = INV_E.charCodeAt((id * 5) % INV_E.length) - 48;
+    const shift   = ((id * 7 + ed + 3) % 7) + 1;
+    const xorMask = ((id * 37 + ed * 19 + ied * 11) & 0xff) || 0x5a;
+    const addKey  = (id * 53 + ied * 23 + ed * 7) & 0xff;
+    const stride  = ((id + ed) % 4) + 2;
+    const ivb = iv16[(k + rounds) & 15];
+    const kmb = key64[(k + rounds) & 63];
+    const dynAdd = (addKey + kmb + ivb + (n & 0xff)) & 0xff;
+    const dynXor = (xorMask ^ ivb ^ (rounds & 0xff) ^ ((n >>> 8) & 0xff)) & 0xff;
+
+    for (let i = 0; i < n; i += stride) {
+      if (!rev) {
+        let v = ((out[i] + dynAdd + (i & 15)) & 0xff) ^ dynXor;
+        if (id % 5 === 0 && (i + k) % 5 === 0) v = grayEnc8(v);
+        if ((id + ied) % 3 === 0 && (i + rounds) % 3 === 0) v = nib8(v);
+        if ((id + ed) % 2 === 0 && (i + k + rounds) % 7 === 0) v = rev8(v);
+        out[i] = rotl8(v, shift + (i & 3));
+      } else {
+        let v = rotr8(out[i], shift + (i & 3));
+        if ((id + ed) % 2 === 0 && (i + k + rounds) % 7 === 0) v = rev8(v);
+        if ((id + ied) % 3 === 0 && (i + rounds) % 3 === 0) v = nib8(v);
+        if (id % 5 === 0 && (i + k) % 5 === 0) v = grayDec8(v);
+        out[i] = ((v ^ dynXor) - dynAdd - (i & 15)) & 0xff;
+      }
+    }
+  }
+  return out;
+}
+
+function aceTransform(data, key64, iv16, rounds, rev) {
+  const sboxObj = buildSBox(key64, data.length);
+  if (!rev) {
+    let x = feistel4(data, key64, iv16, false);
+    x = spnBlocks(x, key64, sboxObj, false);
+    return ideas411(x, key64, iv16, rounds, false);
+  }
+  let x = ideas411(data, key64, iv16, rounds, true);
+  x = spnBlocks(x, key64, sboxObj, true);
+  return feistel4(x, key64, iv16, true);
+}
+
+// =========================================================================
+// 5. الطبقة الثانية: تنفيذ خوارزمية ChaCha20 كاملة يدوياً (20 جولة / ARX)
+//    على مصفوفة Uint32Array(16) طبقاً لمعيار RFC 8439
+// =========================================================================
+function chacha20QuarterRound(state, a, b, c, d) {
+  state[a] = (state[a] + state[b]) >>> 0; state[d] = rotl32(state[d] ^ state[a], 16);
+  state[c] = (state[c] + state[d]) >>> 0; state[b] = rotl32(state[b] ^ state[c], 12);
+  state[a] = (state[a] + state[b]) >>> 0; state[d] = rotl32(state[d] ^ state[a], 8);
+  state[c] = (state[c] + state[d]) >>> 0; state[b] = rotl32(state[b] ^ state[c], 7);
+}
+
+function chacha20Block(key32, counter, nonce12) {
+  // بناء الحالة الأولية Uint32Array(16)
+  const initialState = new Uint32Array(16);
+  // الثوابت القياسية: "expand 32-byte k"
+  initialState[0] = 0x61707865;
+  initialState[1] = 0x3320646e;
+  initialState[2] = 0x79622d32;
+  initialState[3] = 0x6b206574;
+
+  // المفتاح 256-بت (8 كلمات 32-بت)
+  for (let i = 0; i < 8; i++) {
+    initialState[4 + i] = readLE32(key32, i * 4);
+  }
+  // العداد 32-بت
+  initialState[12] = counter >>> 0;
+  // Nonce 96-بت (3 كلمات 32-بت)
+  for (let i = 0; i < 3; i++) {
+    initialState[13 + i] = readLE32(nonce12, i * 4);
+  }
+
+  // نسخ الحالة إلى مصفوفة العمل وتنفيذ 20 جولة (10 جولات مزدوجة)
+  const workingState = new Uint32Array(initialState);
+  for (let round = 0; round < 10; round++) {
+    // جولات الأعمدة (Column Rounds)
+    chacha20QuarterRound(workingState, 0, 4,  8, 12);
+    chacha20QuarterRound(workingState, 1, 5,  9, 13);
+    chacha20QuarterRound(workingState, 2, 6, 10, 14);
+    chacha20QuarterRound(workingState, 3, 7, 11, 15);
+    // جولات الأقطار (Diagonal Rounds)
+    chacha20QuarterRound(workingState, 0, 5, 10, 15);
+    chacha20QuarterRound(workingState, 1, 6, 11, 12);
+    chacha20QuarterRound(workingState, 2, 7,  8, 13);
+    chacha20QuarterRound(workingState, 3, 4,  9, 14);
+  }
+
+  // جمع الحالة الناتجة مع الحالة الأولية وتحويلها إلى 64 بايت Little-Endian
+  const keystreamBlock = new Uint8Array(64);
+  for (let i = 0; i < 16; i++) {
+    const sum = (workingState[i] + initialState[i]) >>> 0;
+    writeLE32(keystreamBlock, i * 4, sum);
+  }
+  return keystreamBlock;
+}
+
+// تستخدم للتشفير وفك التشفير لأن ChaCha20 تعتمد على عملية XOR مع Keystream
+function chacha20Xor(data, key32, nonce12, initialCounter = 1) {
+  const out = new Uint8Array(data.length);
+  const blockCount = Math.ceil(data.length / 64);
+  for (let b = 0; b < blockCount; b++) {
+    const keystream = chacha20Block(key32, (initialCounter + b) >>> 0, nonce12);
+    const offset = b * 64;
+    const len = Math.min(64, data.length - offset);
+    for (let i = 0; i < len; i++) {
+      out[offset + i] = data[offset + i] ^ keystream[i];
+    }
+  }
+  return out;
+}
+
+// =========================================================================
+// 6. الطبقات 3 و 4 و 5: AES-256-GCM و AES-128-GCM و HMAC-SHA256
+// =========================================================================
+async function aesGcmEnc(rawKey, iv, data, aad) {
+  const k = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["encrypt"]);
+  return new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, k, data));
+}
+async function aesGcmDec(rawKey, iv, data, aad) {
+  const k = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["decrypt"]);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: aad }, k, data));
+}
+async function computeHmacSha256(rawKey, dataBytes) {
+  const k = await crypto.subtle.importKey("raw", rawKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", k, dataBytes));
+}
+
+// =========================================================================
+// 7. دالة التشفير الخماسي (Encrypt) ودالة فك التشفير العكسي (Decrypt)
+//    الترتيب: Custom -> ChaCha20 -> AES-256-GCM -> AES-128-GCM -> HMAC-SHA256
+// =========================================================================
+async function fiveLayerEncrypt(plaintext, apiKey, rounds = 1000) {
+  if (!apiKey) throw new Error("API key is required / مفتاح API مطلوب");
+  const r = Math.max(1, parseInt(rounds, 10) || 1000);
+
+  const salt        = crypto.getRandomValues(new Uint8Array(32));
+  const aceIv       = crypto.getRandomValues(new Uint8Array(16));
+  const chachaNonce = crypto.getRandomValues(new Uint8Array(12));
+  const gcm256Iv    = crypto.getRandomValues(new Uint8Array(12));
+  const gcm128Iv    = crypto.getRandomValues(new Uint8Array(12));
+
+  const keys = await deriveKeys(apiKey, salt);
+  const aad = encUtf8.encode(`ACEV2L5:${r}:${toHex(salt.slice(0, 8))}`);
+
+  // 1) الطبقة المخصصة
+  const l1Custom = aceTransform(encUtf8.encode(plaintext), keys.aceKey64, aceIv, r, false);
+  // 2) طبقة ChaCha20 اليدوية
+  const l2ChaCha = chacha20Xor(l1Custom, keys.chachaKey, chachaNonce, 1);
+  // 3) طبقة AES-256-GCM
+  const l3Aes256 = await aesGcmEnc(keys.aes256Key, gcm256Iv, l2ChaCha, aad);
+  // 4) طبقة AES-128-GCM
+  const l4Aes128 = await aesGcmEnc(keys.aes128Key, gcm128Iv, l3Aes256, aad);
+
+  // بناء جسم الحزمة قبل التوقيع
+  const payload = `ACEV2L5.${toHex(salt)}.${toHex(aceIv)}.${toHex(chachaNonce)}.${toHex(gcm256Iv)}.${toHex(gcm128Iv)}:${toHex(l4Aes128)}~~${r.toString(36)}`;
+
+  // 5) طبقة التوقيع HMAC-SHA256 للحزمة بالكامل
+  const l5Hmac = await computeHmacSha256(keys.hmacKey, encUtf8.encode(payload));
+
+  return `${payload}.${toHex(l5Hmac)}`;
+}
+
+async function fiveLayerDecrypt(packet, apiKey) {
+  if (!apiKey) throw new Error("API key is required / مفتاح API مطلوب");
+
+  const lastDot = packet.lastIndexOf(".");
+  if (lastDot === -1) throw new Error("Malformed packet: missing HMAC / حزمة غير صالحة");
+
+  const payload = packet.slice(0, lastDot);
+  const macHex = packet.slice(lastDot + 1);
+  const providedMac = fromHex(macHex);
+  if (providedMac.length !== 32) throw new Error("Invalid HMAC length / طول التوقيع غير صحيح");
+
+  const sep = payload.lastIndexOf("~~");
+  if (sep === -1) throw new Error("Malformed payload / تنسيق البيانات غير صحيح");
+
+  const r = parseInt(payload.slice(sep + 2), 36);
+  const colon = payload.indexOf(":");
+  if (colon === -1 || !r || r < 1) throw new Error("Malformed header / ترويسة غير صالحة");
+
+  const segs = payload.slice(0, colon).split(".");
+  if (segs.length !== 6 || segs[0] !== "ACEV2L5") {
+    throw new Error("Invalid version or header / إصدار الحزمة غير مطابق");
+  }
+
+  const salt        = fromHex(segs[1]);
+  const aceIv       = fromHex(segs[2]);
+  const chachaNonce = fromHex(segs[3]);
+  const gcm256Iv    = fromHex(segs[4]);
+  const gcm128Iv    = fromHex(segs[5]);
+  const ct          = fromHex(payload.slice(colon + 1, sep));
+
+  if (
+    salt.length !== 32 ||
+    aceIv.length !== 16 ||
+    chachaNonce.length !== 12 ||
+    gcm256Iv.length !== 12 ||
+    gcm128Iv.length !== 12
+  ) {
+    throw new Error("Invalid IV or Salt lengths / أطوال الـ IV أو Salt غير صالحة");
+  }
+
+  const keys = await deriveKeys(apiKey, salt);
+
+  // 5) التحقق أولاً من HMAC-SHA256
+  const expectedMac = await computeHmacSha256(keys.hmacKey, encUtf8.encode(payload));
+  if (!timingSafeEqual(expectedMac, providedMac)) {
+    throw new Error("HMAC verification failed: wrong key or tampered data / فشل التحقق من التوقيع أو المفتاح خاطئ");
+  }
+
+  const aad = encUtf8.encode(`ACEV2L5:${r}:${toHex(salt.slice(0, 8))}`);
+
+  // 4) فك AES-128-GCM
+  const d4Aes128 = await aesGcmDec(keys.aes128Key, gcm128Iv, ct, aad);
+  // 3) فك AES-256-GCM
+  const d3Aes256 = await aesGcmDec(keys.aes256Key, gcm256Iv, d4Aes128, aad);
+  // 2) فك ChaCha20
+  const d2ChaCha = chacha20Xor(d3Aes256, keys.chachaKey, chachaNonce, 1);
+  // 1) فك الطبقة المخصصة
+  const ptBytes  = aceTransform(d2ChaCha, keys.aceKey64, aceIv, r, true);
+
   return decUtf8.decode(ptBytes);
 }
 
-function genKey(){apiKey.value=toHex(crypto.getRandomValues(new Uint8Array(24)))}
-async function runEnc(){statusMsg.textContent="";try{out.value=await tripleLayerEncrypt(input.value,apiKey.value.trim(),rounds.value)}catch(e){out.value=e.message}}
-async function runDec(){statusMsg.textContent="";try{out.value=await tripleLayerDecrypt(input.value.trim(),apiKey.value.trim())}catch(e){out.value=e.message}}
+// =========================================================================
+// 8. ربط الأزرار بالواجهة (UI Actions)
+// =========================================================================
+function genKey() {
+  apiKeyEl.value = toHex(crypto.getRandomValues(new Uint8Array(24)));
+}
 
-async function copyOutput(){
-  const text=out.value,t=I18N[curLang];
-  if(!text){statusMsg.textContent=t.empty;return}
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    try{await navigator.clipboard.writeText(text);statusMsg.textContent=t.copied;return}catch(_){}
+async function runEnc() {
+  const t = I18N[curLang];
+  setStatus(t.workingEnc);
+  encBtn.disabled = true; decBtn.disabled = true;
+  try {
+    outEl.value = await fiveLayerEncrypt(inputEl.value, apiKeyEl.value.trim(), roundsEl.value);
+    setStatus(t.doneEnc);
+  } catch (e) {
+    outEl.value = "";
+    setStatus(e.message, true);
+  } finally {
+    encBtn.disabled = false; decBtn.disabled = false;
   }
-  out.focus();out.select();out.setSelectionRange(0,text.length);
-  let ok=false;try{ok=document.execCommand("copy")}catch(_){ok=false}
-  statusMsg.textContent=ok?t.copied:t.selected;
 }
 
-function downloadTextResult(){
-  const text=out.value,t=I18N[curLang];
-  if(!text){statusMsg.textContent=t.empty;return}
-  const blob=new Blob([text],{type:"text/plain;charset=utf-8"});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");
-  a.href=url;a.download="ace_v1_triple_layer_result.txt";
-  document.body.appendChild(a);a.click();document.body.removeChild(a);
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-  statusMsg.textContent=t.downloaded;
+async function runDec() {
+  const t = I18N[curLang];
+  setStatus(t.workingDec);
+  encBtn.disabled = true; decBtn.disabled = true;
+  try {
+    outEl.value = await fiveLayerDecrypt(inputEl.value.trim(), apiKeyEl.value.trim());
+    setStatus(t.doneDec);
+  } catch (e) {
+    outEl.value = "";
+    setStatus(e.message, true);
+  } finally {
+    encBtn.disabled = false; decBtn.disabled = false;
+  }
 }
 
-applyLang();genKey();
+async function copyOutput() {
+  const text = outEl.value, t = I18N[curLang];
+  if (!text) { setStatus(t.empty, true); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(text); setStatus(t.copied); return; } catch (_) {}
+  }
+  outEl.focus(); outEl.select(); outEl.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+  setStatus(ok ? t.copied : t.selected);
+}
+
+function downloadTextResult() {
+  const text = outEl.value, t = I18N[curLang];
+  if (!text) { setStatus(t.empty, true); return; }
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "ace_v2_5layer_result.txt";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus(t.downloaded);
+}
+
+applyLang();
+genKey();
 </script>
 </body>
 </html>
